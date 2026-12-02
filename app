@@ -66,12 +66,18 @@ body::before{content:"";position:fixed;top:0;right:0;width:60%;height:5rem;backg
 .dys,.dys button,.dys input,.dys select,.dys textarea{font-family:"OpenDyslexic","Lexend","Comic Sans MS",sans-serif!important}
 .dys{letter-spacing:.04em;word-spacing:.12em;line-height:1.8}
 .fsb{display:flex;gap:.5rem;align-items:flex-end}.fsb .chip{flex:1;min-height:3.4rem;font-weight:700}
+#mbar{display:none;align-items:center;gap:.7rem;width:calc(100% - 2rem);max-width:44rem;margin:.2rem auto .4rem;padding:.7rem .9rem;background:var(--brand);color:var(--brand-ink);border:0;border-radius:1rem;font:inherit;text-align:left;cursor:pointer;box-shadow:0 3px 10px #0b7a7840}
+#mbar svg{width:1.8rem;height:1.8rem;flex:none}#mbar>span:first-of-type{flex:1;min-width:0}#mbar small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mbar .chev{color:inherit;margin-left:0}
+#vbar{display:none;align-items:center;gap:.5rem;width:calc(100% - 2rem);max-width:44rem;margin:.2rem auto .4rem;padding:.4rem .6rem .4rem .9rem;border:2px solid var(--brand);border-radius:1rem;background:var(--card)}
+.ib.on{background:var(--brand);color:var(--brand-ink);border-radius:50%}
 </style>
 </head>
 <body>
 <div id="toast" role="alert"></div>
 <header><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6M9 11h6"/></svg>Dr.Mobile</div>
 <div style="display:flex"><button class="ib" id="listen" aria-label="Voice commands" aria-pressed="false"></button><button class="ib" id="bell" aria-label="Notifications"></button></div></header>
+<button id="mbar" aria-live="polite"></button>
+<div id="vbar" role="status"><span class="bad" aria-hidden="true">●</span><span id="vt">Listening. Say “commands” for the list.</span><button class="chip" id="voff" style="margin-left:auto">Stop</button></div>
 <nav id="nav" aria-label="Main"></nav>
 <main id="view" tabindex="-1"></main>
 <button class="btn danger" id="sos">🆘 Get help</button>
@@ -90,7 +96,7 @@ const def={tab:'today',role:'patient',points:0,streak:0,lastCheckin:'',
  appts:[{id:1,title:'Diabetes review',date:'2026-12-10',time:'10:30',who:'Dr Patel'}],
  msgs:[{from:'Dr Patel',text:'Hello – message us here about changes, injuries or appointments.',t:Date.now()}],
  chat:[],forum:[{who:'Joan',text:'Has anyone felt dizzy a few hours after Metformin? Mine settles with food.',re:['Yes, taking it with breakfast helped me. – Ravi']}],
- name:'Alex',reqs:[],share:{checkins:true,notes:true,readings:false},targets:{lo:4,hi:7}};
+ name:'Alex',msgSeen:0,reqs:[],share:{checkins:true,notes:true,readings:false},targets:{lo:4,hi:7}};
 let S=Object.assign({},def,JSON.parse(localStorage.getItem(KEY)||'{}'));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -189,7 +195,13 @@ set(){const s=S.set;return `<section class="card"><h2>Make Dr Mobile fit you</h2
  <button class="btn alt" id="tts">🔊 Test speech</button>
  <p class="mute">Voice commands: say “medicines”, “notebook”, “readings”, “care team”, “help”, “today” or “settings”.</p>
  <label for="role">Demo: view the app as</label><select id="role"><option value="patient">Patient</option><option value="clinician">Doctor / nurse (clinician view)</option></select>
- <button class="btn alt" id="rs">Reset all demo data</button></section>`;}
+ <button class="btn alt" id="dm">Demo: receive a message from my nurse</button>
+ <button class="btn alt" id="rs">Reset all demo data</button></section>
+ <section class="card" id="vcard"><h2>Voice control</h2><p class="mute">Turn it on, then say a command. It keeps listening until you say “stop listening”.</p>
+ <button class="btn big" id="vc">${voiceOn?'Turn voice control off':'Turn voice control on'}</button>
+ <h3 style="margin-top:1rem">Pages</h3><p>“Home” · “Diary” · “Medicines” · “Readings” · “Doctors” · “Assistant” · “Community” · “Talk” · “Calendar” · “Messages” · “Profile” · “Settings”</p>
+ <h3>Actions</h3><p>“Back” · “Emergency” · “Check in” · “Read screen” · “Bigger text” · “Smaller text” · “Scroll down” · “Scroll up” · “Commands” · “Stop listening”</p>
+ <p class="mute">You can say it naturally, for example “open medicines” or “go to calendar”.</p></section>`;}
 };
 
 const part=(f,...h)=>V[f]().split('<section').filter(x=>h.some(t=>x.includes('<h2>'+t))).map(x=>'<section'+x).join('');
@@ -198,12 +210,18 @@ V.ai=()=>part('help','Symptom helper','Services');V.forum=()=>part('help','Commu
 V.prof=()=>`<section class="card"><div class="row" style="flex-wrap:nowrap"><div class="avatar" style="flex:none">${esc((S.name||'A')[0])}</div><div><h2 style="margin:0">${esc(S.name)}</h2><span class="mute">Patient</span></div></div><label for="nm">My name</label><input id="nm" value="${esc(S.name)}"><button class="btn alt" id="sv">Save name</button></section>`+part('care','Who can see');
 function render(){if(!V[S.tab])S.tab='today';nav();applySet();const t=S.tab,sub=!MAIN.includes(t);
  const lock=isDr()&&((t==='notes'&&!S.share.notes)||(t==='read'&&!S.share.readings));
+ if(t==='msg'||t==='docs'){S.msgSeen=Math.max(0,...S.msgs.map(m=>m.t));save();}
  document.body.classList.toggle('home',t==='today');
- $('#view').innerHTML=(sub?`<button class="btn alt" id="bk">‹ Home</button><h2 style="margin:.8rem 0 0">${TABS.find(x=>x[0]===t)[1]}</h2>`:'')+(lock?'<section class="card"><h2>Not shared</h2><p>The patient has not given permission to share this with clinicians. They can switch it on in Profile.</p></section>':V[t]());bind();window.scrollTo(0,0);}
+ $('#view').innerHTML=(sub?`<button class="btn alt" id="bk">‹ Home</button><h2 style="margin:.8rem 0 0">${TABS.find(x=>x[0]===t)[1]}</h2>`:'')+(lock?'<section class="card"><h2>Not shared</h2><p>The patient has not given permission to share this with clinicians. They can switch it on in Profile.</p></section>':V[t]());bind();updateBar();window.scrollTo(0,0);}
+function updateBar(){const b=$('#mbar'),n=S.msgs.filter(m=>m.from!=='You'&&m.t>(S.msgSeen||0));
+ if(isDr()||!n.length){b.style.display='none';return;}
+ const l=n[n.length-1];b.style.display='flex';b.innerHTML=ICON.chat+`<span><b>New message from ${esc(l.from)}</b><small>${esc(l.text)}</small></span>${n.length>1?`<span class="pill">+${n.length-1}</span>`:''}<span class="chev">›</span>`;}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function bind(){const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));on('bk',()=>go('today'));on('em',()=>$('#sos').click());
+ on('dm',()=>{S.msgs.push({from:'Nurse Okafor',text:'Hi '+S.name+', how are your sugar levels today? Please add a reading when you can.',t:Date.now()});save();updateBar();toast('New message from Nurse Okafor');});
+ on('vc',()=>{voiceOn?voiceStop():voiceStart();render();});
  on('sv',()=>{S.name=$('#nm').value.trim()||'Alex';save();toast('Name saved.');render();});
  const ro=$('#role');if(ro){ro.value=S.role;ro.onchange=e=>{S.role=e.target.value;save();render();};}
  on('ci',()=>{const d=todayStr(),y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=S.lastCheckin===y?S.streak+1:1;S.lastCheckin=d;S.points+=5;save();toast('Thank you. Your check-in is saved. +5 points');render();});
@@ -212,7 +230,7 @@ function bind(){const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
  on('sn',()=>{const t=$('#nt').value.trim();if(!t)return toast('Write a few words first.');
   S.notes.unshift({t:Date.now(),text:t,sym:[...document.querySelectorAll('.chip[aria-pressed=true]')].map(c=>c.textContent)});save();toast('Note saved. Your care team will review it.');render();});
  on('dict',()=>listen(txt=>{$('#nt').value+=' '+txt}));
- document.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const i=b.dataset.reply,v=$('#r'+i).value.trim();if(!v)return;S.notes[i].reply={by:'Dr Patel',text:v};save();render();});
+ document.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>{const i=b.dataset.reply,v=$('#r'+i).value.trim();if(!v)return;S.notes[i].reply={by:'Dr Patel',text:v};S.msgs.push({from:'Dr Patel',text:'I replied to your diary note: '+v,t:Date.now()});save();render();});
  /* meds */
  document.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{const m=S.meds.find(x=>x.id==b.dataset.take);m.taken[todayStr()]=Date.now();S.points+=10;save();toast(`${m.name} confirmed. +10 points. Well done.`);render();});
  document.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{const m=S.meds.find(x=>x.id==b.dataset.ref);S.reqs.unshift({t:Date.now(),text:`Repeat prescription requested: ${m.name}. Awaiting doctor approval.`});save();toast('Request sent to your doctor.');render();});
@@ -227,7 +245,10 @@ function bind(){const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
   if(isDr())S.appts.push({id:Date.now(),title:t,date:d,time:$('#atm').value||'09:00',who:'Dr Patel'});else S.msgs.push({from:'You',text:`Please book: ${t} on ${d}`,t:Date.now()});save();render();});
  on('sm',()=>{const t=$('#mt').value.trim();if(!t)return;S.msgs.push({from:isDr()?'Dr Patel':'You',text:t,t:Date.now()});save();render();});
  /* help */
- on('sc',()=>{const t=$('#ct').value.trim();if(!t)return;S.chat.push({text:t});S.chat.push({bot:1,text:advise(t)});save();render();});
+ on('sc',async()=>{const t=$('#ct').value.trim();if(!t)return;S.chat.push({text:t});save();render();let a;
+  if(/chest pain|can.?t breathe|faint|stroke|slurred|face droop|unconscious/i.test(t))a=advise(t);
+  else try{const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:S.chat.slice(-8).map(c=>({role:c.bot?'assistant':'user',content:c.text}))})});if(!res.ok)throw 0;a=(await res.json()).reply;}catch(e){a=advise(t);}
+  S.chat.push({bot:1,text:a});save();render();});
  on('ph',()=>window.open('https://www.google.com/maps/search/pharmacy+near+me','_blank','noopener'));
  on('kit',()=>{S.reqs.unshift({t:Date.now(),text:'Home test kit requested.'});save();toast('Kit request sent. We will post it to you.');});
  on('ph2',()=>toast('Photo checking needs a clinical AI service. See the README.'));
@@ -261,11 +282,38 @@ $('#sos').onclick=()=>{$('#dlgbody').innerHTML=`<p>Life-threatening? <a class="b
 /* Voice commands */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function listen(cb){if(!SR)return toast('Voice is not supported in this browser. Try Chrome or Edge.',false);const r=new SR();r.lang='en-GB';r.onresult=e=>cb(e.results[0][0].transcript.toLowerCase());r.onerror=()=>toast('I could not hear you. Try again.',false);r.start();}
-$('#listen').onclick=()=>listen(t=>{const map={today:'today',note:'notes',medicine:'meds',medication:'meds',reading:'read',glucose:'read',doctors:'docs',doctor:'docs',assistant:'ai',help:'ai',community:'forum',forum:'forum',calendar:'cal',message:'msg',profile:'prof',talk:'talk',setting:'set'};
- const k=Object.keys(map).find(w=>t.includes(w));if(/emergency|sos/.test(t))return $('#sos').click();if(k){S.tab=map[k];save();render();toast('Opened '+TABS.find(x=>x[0]===map[k])[1]);}else toast(`I heard “${t}”. Try “medicines” or “notebook”.`);});
+let VOICE=null,voiceOn=false;
+const vstat=m=>{const e=$('#vt');if(e)e.textContent=m;};
+const stepFs=d=>{const i=FS.findIndex(x=>x[1]===nearFs(S.set.fs));S.set.fs=FS[Math.min(2,Math.max(0,i+d))][1];save();render();};
+const ACTS=[
+[/(stop|turn off|disable).*(listening|voice)|voice off/,()=>voiceStop(),'Voice control off'],
+[/commands|what can i say|voice help/,()=>{go('set');const c=$('#vcard');if(c)c.scrollIntoView({behavior:'smooth'});},'Here are the voice commands'],
+[/emergency|get help|call for help/,()=>$('#sos').click(),'Emergency help'],
+[/read (this |the )?(screen|page)|read aloud|read out/,()=>speak($('#view').innerText),'Reading the screen'],
+[/check ?in|i am okay|i'm okay/,()=>{go('today');const b=$('#ci');if(b&&!b.disabled)b.click();},'Checking in'],
+[/(bigger|larger|increase).*text|text.*(bigger|larger)/,()=>stepFs(1),'Bigger text'],
+[/(smaller|decrease).*text|text.*smaller/,()=>stepFs(-1),'Smaller text'],
+[/scroll down/,()=>window.scrollBy({top:innerHeight*.7,behavior:'smooth'}),'Scrolling down'],
+[/scroll up/,()=>window.scrollBy({top:-innerHeight*.7,behavior:'smooth'}),'Scrolling up'],
+[/\bback\b/,()=>go('today'),'Back to home']];
+const PAGES=[[/diary|notebook|notes/,'notes'],[/medic|pill|tablet/,'meds'],[/monitor|reading|glucose|sugar|blood/,'read'],[/doctor|nurse/,'docs'],[/assistant|symptom|\bai\b/,'ai'],[/community|forum/,'forum'],[/talk|speak for me|picture/,'talk'],[/calendar|appointment/,'cal'],[/message|inbox/,'msg'],[/profile|my account/,'prof'],[/setting|accessib/,'set'],[/\bhome\b|main menu|dashboard/,'today']];
+function voiceCmd(t){t=t.toLowerCase().trim();vstat('Heard: “'+t+'”');
+ for(const [re,fn,say] of ACTS)if(re.test(t)){fn();toast(say);return;}
+ for(const [re,k] of PAGES)if(re.test(t)){go(k);toast('Opening '+TABS.find(x=>x[0]===k)[1]);return;}
+ toast('Sorry, I did not understand “'+t+'”. Say “commands” for the list.');}
+function voiceUI(){const b=$('#listen');b.setAttribute('aria-pressed',voiceOn);b.setAttribute('aria-label','Voice control '+(voiceOn?'on':'off'));b.classList.toggle('on',voiceOn);$('#vbar').style.display=voiceOn?'flex':'none';}
+function voiceStart(){if(!SR)return toast('Voice control is not supported in this browser. Try Chrome or Edge.',false);
+ voiceOn=true;VOICE=new SR();VOICE.lang='en-GB';VOICE.continuous=true;VOICE.interimResults=false;
+ VOICE.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)voiceCmd(e.results[i][0].transcript);};
+ VOICE.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){voiceStop();toast('The microphone is blocked. Allow it in your browser settings.',false);}};
+ VOICE.onend=()=>{if(voiceOn)try{VOICE.start();}catch(_){}};
+ try{VOICE.start();}catch(_){}voiceUI();vstat('Listening. Say “commands” for the list.');toast('Voice control is on. Say “commands” to see what you can say.');}
+function voiceStop(){voiceOn=false;try{VOICE&&VOICE.stop();}catch(_){}voiceUI();}
+$('#listen').onclick=()=>{voiceOn?voiceStop():voiceStart();if(S.tab==='set')render();};$('#voff').onclick=()=>{voiceStop();if(S.tab==='set')render();};
 
 
-$('#bell').innerHTML=ICON.bell;$('#listen').innerHTML=ICON.mic;$('#bell').onclick=()=>toast(S.reqs[0]?S.reqs[0].text:'No new notifications.');applySet();render();checkOverdue();setInterval(checkOverdue,6e4);
+$('#bell').innerHTML=ICON.bell;$('#listen').innerHTML=ICON.mic;$('#mbar').onclick=()=>go('msg');window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const k={role:S.role,tab:S.tab},old=S.msgs.length;S=Object.assign({},def,JSON.parse(e.newValue),k);const n=S.msgs[S.msgs.length-1];if(S.msgs.length>old&&n.from!=='You'&&!isDr())toast('New message from '+n.from);updateBar();if(S.tab==='msg'||S.tab==='docs')render();});
+$('#bell').onclick=()=>toast(S.reqs[0]?S.reqs[0].text:'No new notifications.');applySet();render();checkOverdue();setInterval(checkOverdue,6e4);
 </script>
 </body>
 </html>
