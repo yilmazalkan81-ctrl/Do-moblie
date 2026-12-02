@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Dr Mobile</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f8fb;--card:#fff;--ink:#12234a;--mute:#52627a;--blue:#1d4ea8;--brand:#0b7a78;--brand-ink:#fff;--line:#c9d6d9;--warn:#b3341f;--amber:#8a5a00;--ok:#1d6b3a;--fs:18px}
 [data-theme=dark]{--blue:#8db4ff;--bg:#0f1d20;--card:#172a2e;--ink:#e8f1f2;--mute:#a5bcc1;--brand:#5cc3cf;--brand-ink:#08262a;--line:#2d474c;--warn:#ff8a73;--amber:#f0c25a;--ok:#7fd69b}
@@ -62,6 +62,10 @@ body::before{content:"";position:fixed;top:0;right:0;width:60%;height:5rem;backg
 #nav button{background:none;border:0;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:.1rem;font-size:.75rem;min-width:3.6rem;min-height:3.4rem;cursor:pointer}
 #nav button[aria-current=page]{color:var(--brand);font-weight:700}#nav svg{width:1.6rem;height:1.6rem}
 .home #sos{display:none}
+@font-face{font-family:"OpenDyslexic";src:local("OpenDyslexic"),url("fonts/OpenDyslexic-Regular.woff2") format("woff2")}
+.dys,.dys button,.dys input,.dys select,.dys textarea{font-family:"OpenDyslexic","Lexend","Comic Sans MS",sans-serif!important}
+.dys{letter-spacing:.04em;word-spacing:.12em;line-height:1.8}
+.fsb{display:flex;gap:.5rem;align-items:flex-end}.fsb .chip{flex:1;min-height:3.4rem;font-weight:700}
 </style>
 </head>
 <body>
@@ -95,7 +99,7 @@ const isDr=()=>S.role==='clinician';
 function toast(m,say=true){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',5000);
   if(S.set.vib&&navigator.vibrate)navigator.vibrate([200,100,200]);if(say&&S.set.speak)speak(m);}
 function speak(t){if(!('speechSynthesis' in window))return;speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t));}
-function applySet(){document.documentElement.style.setProperty('--fs',S.set.fs+'px');document.body.dataset.theme=S.set.theme==='light'?'':S.set.theme;document.documentElement.dataset.theme=S.set.theme==='light'?'':S.set.theme;document.body.classList.toggle('easy',S.set.easy);}
+function applySet(){document.documentElement.style.setProperty('--fs',S.set.fs+'px');document.body.dataset.theme=S.set.theme==='light'?'':S.set.theme;document.documentElement.dataset.theme=S.set.theme==='light'?'':S.set.theme;document.body.classList.toggle('easy',S.set.easy);document.body.classList.toggle('dys',!!S.set.dys);}
 
 const TABS=[['today','Home'],['notes','My Health Diary'],['meds','Medication Manager'],['read','Health Monitoring'],['docs','My Doctors'],['ai','AI Assistant'],['forum','Community Forum'],['talk','Talk for me'],['cal','Calendar'],['msg','Messages'],['prof','Profile'],['set','Settings']];
 const MAIN=['today','cal','msg','prof','set'];
@@ -121,6 +125,8 @@ const TYPES={glucose:{n:'Blood glucose',u:'mmol/L',f:v=>v<S.targets.lo?['Low –
  hr:{n:'Heart rate',u:'bpm',f:v=>v<50?['Slow. Tell your nurse if you feel dizzy.','mid']:v<=100?['In the usual resting range.','ok']:['Fast. Rest and recheck in 10 minutes.','mid']}};
 
 /* ---------- Views ---------- */
+const FS=[['Small',16],['Medium',19],['Large',24]];
+const nearFs=v=>FS.reduce((a,b)=>Math.abs(b[1]-v)<Math.abs(a[1]-v)?b:a)[1];
 const V={
 today(){const d=todayStr(),st=S.meds.filter(m=>m.active).map(medState),od=st.filter(x=>x==='overdue').length,du=st.filter(x=>x==='due').length;
  const [ic,h,sub,c]=od?['!','Medication missed',od+' overdue – a nurse has been told','bad']:du?['!','Time for your medicine','Tap to confirm','mid']:['✓','All caught up!','No missed medication','ok'];
@@ -177,9 +183,9 @@ talk(){const P=[['💧','I need a drink'],['🍽️','I am hungry'],['🚽','I n
  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.6rem">${P.map(([e,t])=>`<button class="btn alt" data-say="${t}" style="display:flex;flex-direction:column;gap:.2rem;padding:.8rem"><span style="font-size:2.2rem">${e}</span><span>${t}</span></button>`).join('')}</div>
  <input id="sy" placeholder="Type something to say"><button class="btn big" id="sb">🔊 Say it</button></section>`;},
 set(){const s=S.set;return `<section class="card"><h2>Make Dr Mobile fit you</h2>
- <label for="fs">Text size</label><input id="fs" type="range" min="16" max="30" value="${s.fs}">
+ <label id="fsl">Text size</label><div class="fsb" role="group" aria-labelledby="fsl">${FS.map(([n,v])=>`<button class="chip" data-fs="${v}" aria-pressed="${nearFs(s.fs)===v}" style="font-size:${v}px">${n}</button>`).join('')}</div>
  <label for="th">Colours</label><select id="th">${[['light','Light'],['dark','Dark'],['contrast','High contrast']].map(([k,l])=>`<option value="${k}" ${s.theme===k?'selected':''}>${l}</option>`).join('')}</select>
- ${[['easy','Easy-read mode (simpler words, less text)'],['vib','Vibration alerts'],['speak','Read alerts aloud (text-to-speech)']].map(([k,l])=>`<label class="row" style="font-weight:400"><input type="checkbox" data-k="${k}" ${s[k]?'checked':''} style="flex:0 0 2rem;min-height:2rem"><span>${l}</span></label>`).join('')}
+ ${[['dys','Dyslexia-friendly font'],['easy','Easy-read mode (simpler words, less text)'],['vib','Vibration alerts'],['speak','Read alerts aloud (text-to-speech)']].map(([k,l])=>`<label class="row" style="font-weight:400"><input type="checkbox" data-k="${k}" ${s[k]?'checked':''} style="flex:0 0 2rem;min-height:2rem"><span>${l}</span></label>`).join('')}
  <button class="btn alt" id="tts">🔊 Test speech</button>
  <p class="mute">Voice commands: say “medicines”, “notebook”, “readings”, “care team”, “help”, “today” or “settings”.</p>
  <label for="role">Demo: view the app as</label><select id="role"><option value="patient">Patient</option><option value="clinician">Doctor / nurse (clinician view)</option></select>
@@ -232,7 +238,7 @@ function bind(){const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
  on('st',()=>{const lo=parseFloat($('#tlo').value),hi=parseFloat($('#thi').value);if(!(lo>0&&hi>lo))return toast('Lowest must be smaller than highest.');S.targets={lo,hi};save();toast('Target saved.');});
  document.querySelectorAll('[data-share]').forEach(c=>c.onchange=()=>{S.share[c.dataset.share]=c.checked;save();});
  /* settings */
- on('fs',null);const fs=$('#fs');if(fs)fs.oninput=()=>{S.set.fs=+fs.value;save();applySet();};
+ document.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{S.set.fs=+b.dataset.fs;save();render();});
  const th=$('#th');if(th)th.onchange=()=>{S.set.theme=th.value;save();applySet();};
  document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{S.set[c.dataset.k]=c.checked;save();applySet();});
  on('tts',()=>speak('Hello. This is how Dr Mobile will read to you.'));
